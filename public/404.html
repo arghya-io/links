@@ -2,23 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Redirecting — FinTrack Links</title>
+    <title>Redirecting — BlueOrbit Links</title>
     <script>
       (function () {
         var path = window.location.pathname;
         var search = window.location.search || "";
         var hash = window.location.hash || "";
 
-        // Handle /links/invite/CODE
+        // 1. Back-compat FinTrack invite: /links/invite/CODE
         var inviteMatch = path.match(/\/links\/invite\/([^/?#]+)/i);
         if (inviteMatch && inviteMatch[1]) {
           window.location.replace("/links/?invite=" + encodeURIComponent(inviteMatch[1]) + hash);
           return;
         }
 
-        // Handle /links/reset or /links/reset-password
+        // 2. Back-compat password reset: /links/reset or /links/reset-password
         if (/\/links\/reset(-password)?\/?$/i.test(path)) {
           window.location.replace("/links/?reset=1" + (search ? "&" + search.slice(1) : "") + hash);
+          return;
+        }
+
+        // 3. Multi-app subpath: /links/<app>/<rest>
+        var appMatch = path.match(/\/links\/([a-z0-9_-]+)(?:\/(.*))?$/i);
+        if (appMatch && appMatch[1] && appMatch[1] !== "assets") {
+          var appId = encodeURIComponent(appMatch[1].toLowerCase());
+          var rest = appMatch[2] ? "&path=" + encodeURIComponent(appMatch[2]) : "";
+          window.location.replace("/links/?app=" + appId + rest + hash);
           return;
         }
 
@@ -26,5 +35,5 @@
       })();
     </script>
   </head>
-  <body>Redirecting to FinTrack Links...</body>
+  <body>Redirecting to BlueOrbit Links...</body>
 </html>
