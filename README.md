@@ -1,36 +1,17 @@
-# BlueOrbit Links (`arghya-io/links`)
+# BlueOrbit Links & APK Hub
 
-Maximalist React + Vite central deep-link hub for all **BlueOrbit** apps (**FinTrack**, **crossd.**, and future APKs).
+Vercel-hosted public download hub + authenticated admin panel backed by Supabase Storage & Postgres.
 
-- **Public URL**: `https://arghya-io.github.io/links/`
-- **Database required**: None — codes, paths, and auth tokens travel inside the URL.
+## Features
+- **Public Download Page (`/`)**: Displays each app's latest active APK, version/code, file size, min/target Android SDK, changelog, **auto-extracted Android permissions**, and build history marking old versions as **Disabled / Deprecated** with dates.
+- **Admin Panel (`/admin`)**: Parses `AndroidManifest.xml` directly in the browser using `jszip` + binary AXML decoding, uploads only the latest APK to Supabase Storage (`apks` bucket), auto-deprecates/removes old APK binaries, and includes a **Disable** button for any build.
+- **Public-Repo Safe**: Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are used in the frontend. All writes are locked down with Row Level Security (`public.apk_admins`).
 
-## Supported Links
-
-- **Hub Home, App Directory & Link Builder**: `https://arghya-io.github.io/links/`
-- **Generic Multi-App Redirect**:
-  - `https://arghya-io.github.io/links/?app=fintrack&path=invite/GOA2026`
-  - `https://arghya-io.github.io/links/?app=crossd&path=home`
-  - `https://arghya-io.github.io/links/crossd/home`
-- **FinTrack Shortcuts (back-compat)**:
-  - `https://arghya-io.github.io/links/?invite=GOA2026`
-  - `https://arghya-io.github.io/links/invite/GOA2026`
-  - `https://arghya-io.github.io/links/?reset=1` (preserves Supabase `#access_token` hash verbatim)
-
-## Add a New App
-
-Add one object to `APPS` inside `src/config.ts` with its `id`, `name`, `scheme`, `packageId`, `apkDownloadUrl`, `accentBg`, `accentText`, `samplePath`, and `sampleLabel`.
-
-## Update via Termux
-
-```bash
-mkdir -p ~/tmp_links
-unzip -o ~/storage/downloads/links-blueorbit-hub.zip -d ~/tmp_links
-cp -r ~/tmp_links/links/. ~/links/
-rm -rf ~/tmp_links
-
-cd ~/links
-git add .
-git commit -m "Rebrand links as BlueOrbit multi-app central hub"
-git push origin main
-```
+## Setup
+1. Run `supabase/schema.sql` once in your Supabase SQL Editor.
+2. In **Supabase → Authentication → Users**, create/add your admin account (`arghya.open7@gmail.com`).
+3. Run the commented `insert into public.apk_admins ...` query at the bottom of `supabase/schema.sql`.
+4. Deploy this repo to **Vercel** (preset: `Vite`) with env vars:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY`
+5. Turn off GitHub Pages on `arghya-io/links` once your Vercel URL is live (and update FinTrack's `AuthContext.tsx` / `siteConfig.ts` redirect URLs if needed).
