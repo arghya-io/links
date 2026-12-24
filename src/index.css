@@ -32,7 +32,7 @@
   }
 
   * {
-    @apply border-border;
+    border-color: hsl(var(--border));
     box-sizing: border-box;
   }
 
@@ -50,7 +50,7 @@
 }
 
 .ledger-panel {
-  @apply rounded-xl border border-border bg-card;
+  border-radius: 0.75rem; border: 1px solid hsl(var(--border)); background-color: hsl(var(--card));
 }
 
 .kicker {
