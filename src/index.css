@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  .bg-halftone {
+    background-color: #fff6e5;
+    background-image: radial-gradient(#0e0e0e 1.15px, transparent 1.15px);
+    background-size: 18px 18px;
+  }
+
+  .bg-checker {
+    background-image:
+      linear-gradient(45deg, #0e0e0e 25%, transparent 25%),
+      linear-gradient(-45deg, #0e0e0e 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #0e0e0e 75%),
+      linear-gradient(-45deg, transparent 75%, #0e0e0e 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+  }
+
+  .sticker {
+    @apply border-[3px] border-ink shadow-brutal transition-transform duration-150;
+  }
+
+  .sticker-press:active {
+    transform: translate(4px, 4px);
+    box-shadow: 2px 2px 0px #0e0e0e;
+  }
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes marquee-rev {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 18s linear infinite;
+}
+
+.animate-marquee-rev {
+  animation: marquee-rev 22s linear infinite;
+}
+
+.animate-spin-slow {
+  animation: spin-slow 18s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-marquee-rev,
+  .animate-spin-slow {
+    animation: none;
+  }
+}

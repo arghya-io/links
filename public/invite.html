@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Opening FinTrack Invite...</title>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var code = params.get("code") || params.get("invite") || "";
+        window.location.replace("/links/?invite=" + encodeURIComponent(code) + (window.location.hash || ""));
+      })();
+    </script>
+  </head>
+  <body>Opening FinTrack Invite...</body>
+</html>

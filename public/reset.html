@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Opening FinTrack Password Reset...</title>
+    <script>
+      (function () {
+        var search = window.location.search || "";
+        var extra = search.length > 1 ? "&" + search.slice(1) : "";
+        window.location.replace("/links/?reset=1" + extra + (window.location.hash || ""));
+      })();
+    </script>
+  </head>
+  <body>Opening FinTrack Password Reset...</body>
+</html>

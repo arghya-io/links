@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Redirecting — FinTrack Links</title>
+    <script>
+      (function () {
+        var path = window.location.pathname;
+        var search = window.location.search || "";
+        var hash = window.location.hash || "";
+
+        // Handle /links/invite/CODE
+        var inviteMatch = path.match(/\/links\/invite\/([^/?#]+)/i);
+        if (inviteMatch && inviteMatch[1]) {
+          window.location.replace("/links/?invite=" + encodeURIComponent(inviteMatch[1]) + hash);
+          return;
+        }
+
+        // Handle /links/reset or /links/reset-password
+        if (/\/links\/reset(-password)?\/?$/i.test(path)) {
+          window.location.replace("/links/?reset=1" + (search ? "&" + search.slice(1) : "") + hash);
+          return;
+        }
+
+        window.location.replace("/links/" + search + hash);
+      })();
+    </script>
+  </head>
+  <body>Redirecting to FinTrack Links...</body>
+</html>
