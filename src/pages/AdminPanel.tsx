@@ -3,13 +3,13 @@ import { Link } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
 import {
   ArrowLeft,
-  Upload,
   Ban,
-  LogOut,
   CheckCircle2,
+  FileArchive,
+  LogOut,
   ShieldCheck,
   Trash2,
-  FileArchive,
+  Upload,
 } from "lucide-react";
 import { supabase, type ApkRelease } from "../lib/supabase";
 import {
@@ -19,6 +19,7 @@ import {
   sdkLabel,
   type ParsedApkInfo,
 } from "../lib/apkParser";
+import { ElectricButton } from "../components/ElectricButton";
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -54,7 +55,6 @@ export default function AdminPanel() {
 
   const [appName, setAppName] = useState("FinTrack");
   const [appSlug, setAppSlug] = useState("fintrack");
-  const [iconUrl, setIconUrl] = useState("");
   const [changelog, setChangelog] = useState("");
   const [deprecateOld, setDeprecateOld] = useState(true);
 
@@ -137,7 +137,6 @@ export default function AdminPanel() {
       const cleanSlug = slugify(appSlug);
       const storagePath = `${cleanSlug}/${cleanSlug}-v${parsed.versionName}.apk`;
 
-      // 1. Upload latest APK to public "apks" bucket
       const { error: upErr } = await supabase.storage
         .from("apks")
         .upload(storagePath, apkFile, {
@@ -148,7 +147,6 @@ export default function AdminPanel() {
 
       const { data: pub } = supabase.storage.from("apks").getPublicUrl(storagePath);
 
-      // 2. Optionally deprecate & delete older active APK binaries for this app
       if (deprecateOld) {
         const oldActive = releases.filter(
           (r) => r.app_slug === cleanSlug && r.status === "active"
@@ -170,7 +168,6 @@ export default function AdminPanel() {
         }
       }
 
-      // 3. Insert new active release row with extracted manifest data
       const { error: insErr } = await supabase.from("apk_releases").insert({
         app_slug: cleanSlug,
         app_name: appName.trim(),
@@ -184,7 +181,6 @@ export default function AdminPanel() {
         file_size_bytes: parsed.fileSizeBytes,
         storage_path: storagePath,
         apk_url: pub.publicUrl,
-        icon_url: iconUrl.trim() || null,
         status: "active",
         released_at: new Date().toISOString(),
       });
@@ -209,12 +205,9 @@ export default function AdminPanel() {
   };
 
   const handleDisableBuild = async (rel: ApkRelease) => {
-    const reason = window.prompt(
-      `Optional note for disabling ${rel.app_name} v${rel.version_name}:`,
-      "Disabled / Deprecated build"
-    );
-    if (reason === null) return;
-    setMessage(null);
+    if (!window.confirm(`Disable ${rel.app_name} v${rel.version_name} and delete its APK binary?`)) {
+      return;
+    }
     try {
       if (rel.storage_path) {
         await supabase.storage.from("apks").remove([rel.storage_path]);
@@ -224,7 +217,7 @@ export default function AdminPanel() {
         .update({
           status: "deprecated",
           deprecated_at: new Date().toISOString(),
-          deprecated_reason: reason.trim() || "Disabled / Deprecated",
+          deprecated_reason: "Disabled / Deprecated",
           apk_url: null,
           storage_path: null,
         })
@@ -232,7 +225,7 @@ export default function AdminPanel() {
       if (error) throw error;
       setMessage({
         kind: "ok",
-        text: `Marked v${rel.version_name} as Disabled / Deprecated and removed its APK binary.`,
+        text: `Marked v${rel.version_name} as Disabled / Deprecated.`,
       });
       await loadReleases();
     } catch (err) {
@@ -244,70 +237,60 @@ export default function AdminPanel() {
   };
 
   const handleDeleteRow = async (rel: ApkRelease) => {
-    if (!window.confirm(`Permanently delete ${rel.app_name} v${rel.version_name}?`)) return;
-    try {
-      if (rel.storage_path) {
-        await supabase.storage.from("apks").remove([rel.storage_path]);
-      }
-      const { error } = await supabase.from("apk_releases").delete().eq("id", rel.id);
-      if (error) throw error;
-      await loadReleases();
-    } catch (err) {
-      setMessage({
-        kind: "err",
-        text: err instanceof Error ? err.message : "Delete failed.",
-      });
+    if (!window.confirm(`Delete ${rel.app_name} v${rel.version_name} permanently?`)) return;
+    if (rel.storage_path) {
+      await supabase.storage.from("apks").remove([rel.storage_path]);
     }
+    await supabase.from("apk_releases").delete().eq("id", rel.id);
+    await loadReleases();
   };
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <div className="mx-auto w-full max-w-[520px] px-4 py-6 space-y-5">
-        <header className="flex items-center justify-between border-b border-border pb-3">
-          <div className="flex items-center gap-2.5">
-            <Link
-              to="/"
-              aria-label="Back to downloads"
-              className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-            <div>
-              <p className="kicker">BlueOrbit Admin</p>
-              <h1 className="font-editorial text-[1.75rem] leading-none">Release Manager</h1>
-            </div>
-          </div>
+    <div className="min-h-dvh pb-12">
+      <div className="mx-auto w-full max-w-[680px] px-4 pt-6 space-y-6 animate-pop-in">
+        <header className="flex items-center justify-between gap-2">
+          <Link
+            to="/"
+            className="max-badge bg-white text-[#0a0a0d] hover:bg-[#ffd600] transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            BlueOrbit
+          </Link>
           {user && (
             <button
               type="button"
               onClick={() => supabase.auth.signOut()}
-              aria-label="Sign out"
-              className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
+              className="max-badge bg-[#ff2e93] text-white"
             >
               <LogOut className="h-3.5 w-3.5" />
+              Sign Out
             </button>
           )}
         </header>
 
+        <h1 className="font-display text-3xl sm:text-4xl leading-none">
+          ADMIN{" "}
+          <span className="bg-[#ffd600] px-2 border-[2px] border-[#0a0a0d] shadow-[3px_3px_0px_#0a0a0d]">
+            PANEL
+          </span>
+        </h1>
+
         {checkingAuth && (
-          <div className="ledger-panel p-6 text-center text-xs text-muted-foreground">
+          <div className="max-card rounded-2xl p-6 text-center font-mono text-xs font-bold">
             Checking session...
           </div>
         )}
 
         {!checkingAuth && !user && (
-          <form onSubmit={handleLogin} className="ledger-panel p-5 space-y-3">
-            <h2 className="font-editorial text-xl">Admin Sign In</h2>
-            <p className="text-xs text-muted-foreground">
-              Only accounts listed in <code className="font-mono">apk_admins</code> can upload or disable APKs.
-            </p>
+          <form onSubmit={handleLogin} className="max-card rounded-2xl p-6 space-y-4">
+            <h2 className="font-display text-2xl">Admin Sign In</h2>
             <input
               type="email"
               required
               placeholder="Admin email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/50"
+              className="w-full rounded-xl border-[2px] border-[#0a0a0d] bg-[#fffdf5] px-3.5 py-2.5 text-sm font-medium outline-none focus:bg-white"
             />
             <input
               type="password"
@@ -315,26 +298,20 @@ export default function AdminPanel() {
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/50"
+              className="w-full rounded-xl border-[2px] border-[#0a0a0d] bg-[#fffdf5] px-3.5 py-2.5 text-sm font-medium outline-none focus:bg-white"
             />
-            {authError && <p className="text-xs text-destructive">{authError}</p>}
-            <button
-              type="submit"
-              disabled={signingIn}
-              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
-            >
+            {authError && (
+              <p className="text-xs font-bold text-[#ff2e93]">{authError}</p>
+            )}
+            <ElectricButton type="submit" color="lime" disabled={signingIn} className="w-full">
               {signingIn ? "Signing in..." : "Sign In"}
-            </button>
+            </ElectricButton>
           </form>
         )}
 
         {!checkingAuth && user && !isAdmin && (
-          <div className="ledger-panel border-destructive/40 p-5 space-y-2 text-xs">
-            <p className="font-semibold text-destructive">Not authorized</p>
-            <p className="text-muted-foreground">
-              Signed in as <code className="font-mono">{user.email}</code>, which is not in{" "}
-              <code className="font-mono">public.apk_admins</code>.
-            </p>
+          <div className="max-card rounded-2xl p-6 bg-[#fff5fa] text-sm font-bold text-[#ff2e93]">
+            Signed in as {user.email}, which is not listed in public.apk_admins.
           </div>
         )}
 
@@ -342,23 +319,20 @@ export default function AdminPanel() {
           <>
             {message && (
               <div
-                className={`ledger-panel p-3 text-xs flex items-start gap-2 ${
-                  message.kind === "ok"
-                    ? "border-success/40 bg-success/10 text-success"
-                    : "border-destructive/40 bg-destructive/10 text-destructive"
+                className={`max-card rounded-xl p-3.5 text-xs font-bold flex items-center gap-2 ${
+                  message.kind === "ok" ? "bg-[#c6ff00]" : "bg-[#ff2e93] text-white"
                 }`}
               >
-                {message.kind === "ok" && <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />}
+                {message.kind === "ok" && <CheckCircle2 className="h-4 w-4 shrink-0" />}
                 <span>{message.text}</span>
               </div>
             )}
 
-            {/* Upload & Auto-Parse APK */}
-            <form onSubmit={handlePublish} className="ledger-panel p-4 space-y-3.5">
+            <form onSubmit={handlePublish} className="max-card rounded-2xl p-5 space-y-4">
               <div>
-                <h2 className="font-editorial text-xl leading-none">Publish Latest APK</h2>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Reads <code className="font-mono">AndroidManifest.xml</code> directly in your browser—auto-detects version, SDK, and permissions.
+                <h2 className="font-display text-2xl">Publish Latest APK</h2>
+                <p className="text-xs font-medium text-[#0a0a0d]/70">
+                  Parses AndroidManifest.xml directly in your browser (version, SDK & permissions).
                 </p>
               </div>
 
@@ -373,188 +347,152 @@ export default function AdminPanel() {
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/25 px-4 py-4 text-xs font-medium hover:border-primary/60 transition-colors"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-[3px] border-dashed border-[#0a0a0d] bg-[#fffdf5] px-4 py-5 text-xs font-bold hover:bg-[#00f0ff]/30 transition-colors"
               >
-                <FileArchive className="h-4 w-4 text-primary" />
+                <FileArchive className="h-4 w-4" />
                 {apkFile
                   ? `${apkFile.name} (${formatBytes(apkFile.size)})`
-                  : "Select .apk file (max 50 MB on Supabase Free)"}
+                  : "Pick .apk file (max 50 MB on Supabase Free)"}
               </button>
 
-              {parseError && <p className="text-xs text-destructive">{parseError}</p>}
+              {parseError && <p className="text-xs font-bold text-[#ff2e93]">{parseError}</p>}
 
               {parsed && (
-                <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2 text-xs">
-                  <div className="flex items-center gap-1.5 font-medium text-success">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Manifest parsed successfully
+                <div className="rounded-xl border-[2px] border-[#0a0a0d] bg-[#f5f2ff] p-3.5 space-y-2 text-xs">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <ShieldCheck className="h-4 w-4" />
+                    Manifest parsed!
                   </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-[10.5px]">
-                    <span className="text-muted-foreground">Package</span>
-                    <span className="truncate">{parsed.packageName}</span>
-                    <span className="text-muted-foreground">Version</span>
-                    <span>
+                  <div className="grid grid-cols-2 gap-1 font-mono text-[11px]">
+                    <span className="opacity-60">Package</span>
+                    <span className="font-bold truncate">{parsed.packageName}</span>
+                    <span className="opacity-60">Version</span>
+                    <span className="font-bold">
                       v{parsed.versionName} ({parsed.versionCode})
                     </span>
-                    <span className="text-muted-foreground">Min SDK</span>
-                    <span>{sdkLabel(parsed.minSdk)}</span>
-                    <span className="text-muted-foreground">Target SDK</span>
-                    <span>{sdkLabel(parsed.targetSdk)}</span>
+                    <span className="opacity-60">Min SDK</span>
+                    <span className="font-bold">{sdkLabel(parsed.minSdk)}</span>
                   </div>
-                  <div className="pt-1 border-t border-border/60">
-                    <p className="kicker mb-1">
-                      Permissions ({parsed.permissions.length})
-                    </p>
-                    <div className="flex flex-wrap gap-1">
-                      {parsed.permissions.length === 0 ? (
-                        <span className="text-[10.5px] text-muted-foreground">None</span>
-                      ) : (
-                        parsed.permissions.map((p) => {
-                          const meta = describePermission(p);
-                          return (
-                            <span
-                              key={p}
-                              className={`rounded border px-1.5 py-0.5 font-mono text-[9.5px] ${
-                                meta.sensitive
-                                  ? "border-warning/40 bg-warning/10 text-warning"
-                                  : "border-border bg-card text-foreground/85"
-                              }`}
-                            >
-                              {meta.label}
-                            </span>
-                          );
-                        })
-                      )}
-                    </div>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {parsed.permissions.map((p) => (
+                      <span
+                        key={p}
+                        className={`max-badge text-[9px] ${
+                          describePermission(p).sensitive ? "bg-[#ffd600]" : "bg-white"
+                        }`}
+                      >
+                        {describePermission(p).label}
+                      </span>
+                    ))}
                   </div>
                 </div>
               )}
 
               <div className="grid grid-cols-2 gap-2.5">
                 <label className="space-y-1">
-                  <span className="kicker">App Name</span>
+                  <span className="font-mono text-[10px] font-bold uppercase">App Name</span>
                   <input
                     required
                     value={appName}
                     onChange={(e) => setAppName(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/50"
+                    className="w-full rounded-xl border-[2px] border-[#0a0a0d] bg-[#fffdf5] px-3 py-2 text-xs font-bold outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="kicker">Slug</span>
+                  <span className="font-mono text-[10px] font-bold uppercase">Slug</span>
                   <input
                     required
                     value={appSlug}
                     onChange={(e) => setAppSlug(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-primary/50"
+                    className="w-full rounded-xl border-[2px] border-[#0a0a0d] bg-[#fffdf5] px-3 py-2 font-mono text-xs font-bold outline-none"
                   />
                 </label>
               </div>
 
               <label className="block space-y-1">
-                <span className="kicker">Icon URL (optional)</span>
-                <input
-                  value={iconUrl}
-                  onChange={(e) => setIconUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/50"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="kicker">Changelog (optional)</span>
+                <span className="font-mono text-[10px] font-bold uppercase">Changelog</span>
                 <textarea
                   rows={2}
                   value={changelog}
                   onChange={(e) => setChangelog(e.target.value)}
-                  placeholder="Short release notes..."
-                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/50"
+                  placeholder="What changed in this build?"
+                  className="w-full rounded-xl border-[2px] border-[#0a0a0d] bg-[#fffdf5] px-3 py-2 text-xs font-medium outline-none"
                 />
               </label>
 
-              <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
                 <input
                   type="checkbox"
                   checked={deprecateOld}
                   onChange={(e) => setDeprecateOld(e.target.checked)}
                 />
-                Auto-disable & delete previous APK binary (keep only latest)
+                Auto-disable & remove previous APK binary (keep only latest)
               </label>
 
-              <button
+              <ElectricButton
                 type="submit"
+                color="cyan"
                 disabled={!apkFile || !parsed || uploading}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                className="w-full"
               >
-                <Upload className="h-4 w-4" />
-                {uploading ? "Uploading APK..." : "Publish Release"}
-              </button>
+                <span className="inline-flex items-center gap-2">
+                  <Upload className="h-4 w-4" />
+                  {uploading ? "Uploading..." : "Publish Release"}
+                </span>
+              </ElectricButton>
             </form>
 
-            {/* Manage Existing Builds */}
-            <section className="ledger-panel overflow-hidden">
-              <div className="border-b border-border px-4 py-3">
-                <h2 className="font-editorial text-lg leading-none">
-                  All Releases ({releases.length})
-                </h2>
-              </div>
-              <div className="divide-y divide-border">
-                {releases.length === 0 ? (
-                  <p className="p-4 text-xs text-muted-foreground text-center">
-                    No releases yet.
-                  </p>
-                ) : (
-                  releases.map((r) => (
+            <section className="space-y-3">
+              <h2 className="font-display text-2xl">All Releases ({releases.length})</h2>
+              {releases.length === 0 ? (
+                <div className="max-card rounded-xl p-4 text-center text-xs font-mono font-bold opacity-60">
+                  No releases published yet.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {releases.map((r) => (
                     <div
                       key={r.id}
-                      className="flex items-start justify-between gap-2 px-4 py-3 text-xs"
+                      className="max-card rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold truncate">{r.app_name}</span>
-                          <span className="font-mono text-[10.5px]">
-                            v{r.version_name}
-                          </span>
-                          <span
-                            className={`rounded border px-1.5 py-0.5 font-mono text-[9px] ${
-                              r.status === "active"
-                                ? "border-success/35 bg-success/10 text-success"
-                                : "border-destructive/35 bg-destructive/10 text-destructive"
-                            }`}
-                          >
-                            {r.status === "active" ? "Active" : "Disabled / Deprecated"}
-                          </span>
-                        </div>
-                        <p className="font-mono text-[10px] text-muted-foreground mt-0.5">
+                      <div>
+                        <p className="font-bold text-sm">
+                          {r.app_name}{" "}
+                          <span className="font-mono text-xs">v{r.version_name}</span>
+                        </p>
+                        <p className="font-mono text-[10.5px] font-bold opacity-60">
                           Released {formatDate(r.released_at)}
                           {r.deprecated_at ? ` · Disabled ${formatDate(r.deprecated_at)}` : ""}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        {r.status === "active" && (
+                      <div className="flex items-center gap-1.5">
+                        {r.status === "active" ? (
                           <button
                             type="button"
                             onClick={() => handleDisableBuild(r)}
-                            title="Disable / Deprecate build"
-                            className="flex items-center gap-1 rounded border border-warning/40 bg-warning/10 px-2 py-1 text-[10px] font-medium text-warning hover:bg-warning/20"
+                            className="max-badge bg-[#ffd600] text-[#0a0a0d] hover:bg-[#ff2e93] hover:text-white transition-colors"
                           >
                             <Ban className="h-3 w-3" />
                             Disable
                           </button>
+                        ) : (
+                          <span className="max-badge bg-[#ff2e93] text-white">
+                            Deprecated
+                          </span>
                         )}
                         <button
                           type="button"
                           onClick={() => handleDeleteRow(r)}
-                          aria-label="Delete release record"
-                          className="grid h-6 w-6 place-items-center rounded border border-border text-muted-foreground hover:text-destructive hover:border-destructive/40"
+                          aria-label="Delete release"
+                          className="grid h-7 w-7 place-items-center rounded border-[2px] border-[#0a0a0d] bg-white hover:bg-[#ff2e93] hover:text-white"
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         )}
